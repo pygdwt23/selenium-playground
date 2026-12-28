@@ -1,47 +1,94 @@
-# Selenium Playground
+# Selenium Playground UI Automation
 
-Welcome to the **selenium-playground** repository! This repository contains a collection of demo projects that showcase how to use Selenium with the Page Object Model (POM) design pattern. These demos are designed to help you get started with using Selenium for web automation in conjunction with various libraries and tools.
+Automated UI tests for the public [TestMu AI Selenium Playground](https://www.testmuai.com/selenium-playground/), built with Python, Selenium WebDriver, pytest, and the Page Object Model (POM). The tests exercise demo pages on the live site; this repository does not contain or control the application under test.
 
-## Installation
+## Test coverage
 
-To use the demo projects in this repository, you'll need to install some packages. You can install them using `pip` with the following command:
+- `tests/test_playground_catalog.py` checks that the demo pages listed in the catalog open and display a page heading.
+- `tests/test_playground_interactions.py` covers end-to-end interactions for selected forms, checkboxes, radio buttons, dropdowns, lists, tables, the to-do app, and key input.
+- `tests/test_playground_workflows.py` covers additional workflows such as alerts and modals, progress indicators, date pickers, downloads, frames, tables, and browser interactions.
+- `tests/test_selenium_playground.py` contains the original demo scenarios, including parameterized slider and date-picker cases.
 
-```bash
-pip install selenium pytest openpyxl allure-pytest webdriver-manager bs4 geckodriver-autoinstaller json5 nltk xlrd pandas pypdf2 urlextract pyodbc excelreader
+The catalog suite is a page-load smoke check; dedicated interaction tests provide deeper behavioral coverage for selected demos.
+
+## Requirements and installation
+
+- Python and pip
+- A supported browser installed locally for local runs (Chrome, Edge, or Firefox)
+- Network access to the TestMu AI Selenium Playground
+
+Create and activate a virtual environment, then install the project dependencies. In PowerShell:
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-## How to Run Tests
+The browser selection is read from the root `config.json`; it defaults to Chrome. The fixture uses `webdriver-manager` to provision local browser drivers. Local browsers run headed by default.
 
-You can run the tests using the `pytest` command followed by the specific test file name. Here's an example:
+To run Safari, set `browser` to `safari` in `config.json` and provide BrowserStack credentials as environment variables. In PowerShell, for the current terminal session:
 
-```bash
-pytest -v -s [test_file_name]
+```powershell
+$env:BROWSERSTACK_USERNAME = "your-username"
+$env:BROWSERSTACK_ACCESS_KEY = "your-access-key"
 ```
 
-Replace `[test_file_name]` with the actual name of the test file you want to run.
+Never commit real BrowserStack credentials or put them in tracked files. Safari runs use BrowserStack; the local fixture does not launch Safari directly.
 
-## Generating Allure Reports
+## Running tests
 
-If you'd like to generate Allure reports for your test runs, you can do so by using the following command:
+Run the complete test suite:
 
-```bash
-pytest -v -s --alluredir="[allure_directory]" [test_file_name]
+```powershell
+python -m pytest -q
 ```
 
-Replace `[allure_directory]` with the path where you want to store the generated Allure report and `[test_file_name]` with the name of the test file you want to run.
+Run an individual suite:
 
-## Viewing Allure Reports
-
-To view the generated Allure report, follow these steps:
-
-1. Open your command prompt or terminal.
-2. Navigate to the directory where your project is located.
-3. Run the following command:
-
-```bash
-allureserve [allure_directory]
+```powershell
+python -m pytest -q tests/test_playground_catalog.py
+python -m pytest -q tests/test_playground_interactions.py
+python -m pytest -q tests/test_playground_workflows.py
+python -m pytest -q tests/test_selenium_playground.py
 ```
 
-Replace `[allure_directory]` with the path to the directory where you generated the Allure report. This command will start a web server that allows you to interactively explore and analyze the test execution results.
+Run a subset by test name with pytest's `-k` expression, for example:
 
-Feel free to explore the demo projects and learn how to use Selenium effectively with the POM design pattern. Happy testing!
+```powershell
+python -m pytest -q tests/test_playground_workflows.py -k modal
+```
+
+List collected tests without starting a browser:
+
+```powershell
+python -m pytest --collect-only -q
+```
+
+Tests interact with a live third-party site, so results can be affected by site changes, network availability, browser versions, and the site's own asynchronous behavior. Investigate such failures against the current page behavior; do not make a test pass by removing meaningful assertions.
+
+## Allure reports
+
+`allure-pytest` is included in `requirements.txt`. Generate results with:
+
+```powershell
+python -m pytest --alluredir=allure-results
+```
+
+To view them interactively, install the Allure command-line tool separately and run:
+
+```powershell
+allure serve allure-results
+```
+
+## Project layout
+
+```text
+pages/                      Legacy page objects and playground catalog
+pages/playground_demos/     Page objects for individual demo workflows
+tests/                      pytest suites and shared browser fixture
+test_data/                  Input data used by the legacy date-picker tests
+config.json                 Browser selection for local/BrowserStack runs
+requirements.txt            Python test dependencies
+```
