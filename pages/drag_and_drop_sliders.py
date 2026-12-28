@@ -6,6 +6,7 @@
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support.ui import Select
 from selenium.webdriver.support import expected_conditions as EC
@@ -13,7 +14,6 @@ from selenium.webdriver.common.action_chains import ActionChains
 from faker import Faker
 import allure
 from allure_commons.types import AttachmentType
-import time
 import pytest
 import logging
 import os
@@ -26,6 +26,53 @@ class dragAndDropSliders:
     def __init__(self, driver):
         self.driver = driver
         self.action = ActionChains(self.driver)
+
+    def test_drag_and_drop_slider(self, slider_number):
+        sliders = {
+            1: ((By.XPATH, '//input[@value="5"]'), (By.XPATH, '//output[@id="range"]'), 95),
+            2: ((By.XPATH, '//input[@value="20"]'), (By.XPATH, '//output[@id="rangePrimary"]'), -200),
+            3: ((By.XPATH, '//input[@value="15"]'), (By.XPATH, '//output[@id="rangeSuccess"]'), 190),
+            4: ((By.XPATH, '//input[@value="50"]'), (By.XPATH, '//output[@id="rangeInfo"]'), -150),
+            5: ((By.XPATH, '//input[@value="25"]'), (By.XPATH, '//output[@id="rangeWarning"]'), 175),
+            6: ((By.XPATH, '//input[@value="30"]'), (By.XPATH, '//output[@id="rangeDanger"]'), -125),
+            7: ((By.XPATH, '//div[@id="slider7"]//input[@value="40"]'),
+                (By.XPATH, '//div[@id="slider7"]//output[@id="rangeWarning"]'), 80),
+            8: ((By.XPATH, '//div[@id="slider8"]//input[@value="80"]'),
+                (By.XPATH, '//div[@id="slider8"]//output[@id="rangeDanger"]'), -225),
+        }
+        if slider_number not in sliders:
+            raise ValueError(f'Unsupported slider number: {slider_number}')
+
+        slider_locator, output_locator, x_offset = sliders[slider_number]
+        wait = WebDriverWait(self.driver, 60)
+        wait.until(EC.visibility_of_element_located((By.XPATH, '//h1[.="Selenium Playground"]')))
+        wait.until(EC.element_to_be_clickable((By.XPATH, '//a[.="Drag & Drop Sliders"]'))).click()
+        wait.until(EC.visibility_of_element_located((By.XPATH, '//h1[.="Slider Demo"]')))
+
+        output = wait.until(EC.visibility_of_element_located(output_locator))
+        before_value = output.text
+        slider = wait.until(EC.element_to_be_clickable(slider_locator))
+        self.driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", slider)
+        self.action.move_to_element(slider).click_and_hold().move_by_offset(x_offset, 0).pause(0.2).release().perform()
+        try:
+            WebDriverWait(self.driver, 10).until(
+                lambda driver: driver.find_element(*output_locator).text != before_value
+            )
+        except TimeoutException:
+            self.action.move_to_element(slider).click_and_hold().move_by_offset(x_offset, 0).pause(0.2).release().perform()
+            WebDriverWait(self.driver, 10).until(
+                lambda driver: driver.find_element(*output_locator).text != before_value
+            )
+
+        after_value = self.driver.find_element(*output_locator).text
+        allure.attach(
+            self.driver.get_screenshot_as_png(),
+            name=f"test_drag_and_drop_slider_{slider_number}",
+            attachment_type=AttachmentType.PNG,
+        )
+        assert after_value != before_value, (
+            f"Slider {slider_number} did not change from {before_value!r}"
+        )
 
     def test_drag_and_drop_sliders_1(self):
         if WebDriverWait(self.driver, 60).until(EC.visibility_of_element_located(((By.XPATH, '//h1[.="Selenium Playground"]')))).is_displayed():
@@ -40,7 +87,9 @@ class dragAndDropSliders:
             x_offset1 = 95
             self.action.drag_and_drop_by_offset(slider1, x_offset1, 0).perform()
             logging.info("Drag and drop by X offset value: %s" %x_offset1)
-            time.sleep(5)
+            WebDriverWait(self.driver, 10).until(
+                lambda driver: driver.find_element(By.XPATH, '//output[@id="range"]').text != default_value
+            )
             after_value = self.driver.find_element(By.XPATH, '//output[@id="range"]').text
             logging.info("Slider1 value after drag and drop = %s" %after_value)
             if after_value != default_value:
@@ -59,7 +108,9 @@ class dragAndDropSliders:
         x_offset2 = -200
         self.action.drag_and_drop_by_offset(slider2, x_offset2, 0).perform()
         logging.info("Drag and drop by X offset value: %s" % x_offset2)
-        time.sleep(5)
+        WebDriverWait(self.driver, 10).until(
+            lambda driver: driver.find_element(By.XPATH, '//output[@id="rangePrimary"]').text != default_value
+        )
         after_value = self.driver.find_element(By.XPATH, '//output[@id="rangePrimary"]').text
         logging.info("Slider2 value after drag and drop = %s" % after_value)
         if after_value != default_value:
@@ -78,7 +129,9 @@ class dragAndDropSliders:
         x_offset3 = 190
         self.action.drag_and_drop_by_offset(slider3, x_offset3, 0).perform()
         logging.info("Drag and drop by X offset value: %s" % x_offset3)
-        time.sleep(5)
+        WebDriverWait(self.driver, 10).until(
+            lambda driver: driver.find_element(By.XPATH, '//output[@id="rangeSuccess"]').text != default_value
+        )
         after_value = self.driver.find_element(By.XPATH, '//output[@id="rangeSuccess"]').text
         logging.info("Slider3 value after drag and drop = %s" % after_value)
         if after_value != default_value:
@@ -97,7 +150,9 @@ class dragAndDropSliders:
         x_offset4 = -150
         self.action.drag_and_drop_by_offset(slider4, x_offset4, 0).perform()
         logging.info("Drag and drop by X offset value: %s" % x_offset4)
-        time.sleep(5)
+        WebDriverWait(self.driver, 10).until(
+            lambda driver: driver.find_element(By.XPATH, '//output[@id="rangeInfo"]').text != default_value
+        )
         after_value = self.driver.find_element(By.XPATH, '//output[@id="rangeInfo"]').text
         logging.info("Slider4 value after drag and drop = %s" % after_value)
         if after_value != default_value:
@@ -116,7 +171,9 @@ class dragAndDropSliders:
         x_offset5 = 175
         self.action.drag_and_drop_by_offset(slider5, x_offset5, 0).perform()
         logging.info("Drag and drop by X offset value: %s" % x_offset5)
-        time.sleep(5)
+        WebDriverWait(self.driver, 10).until(
+            lambda driver: driver.find_element(By.XPATH, '//output[@id="rangeWarning"]').text != default_value
+        )
         after_value = self.driver.find_element(By.XPATH, '//output[@id="rangeWarning"]').text
         logging.info("Slider5 value after drag and drop = %s" % after_value)
         if after_value != default_value:
@@ -135,7 +192,9 @@ class dragAndDropSliders:
         x_offset6 = -125
         self.action.drag_and_drop_by_offset(slider6, x_offset6, 0).perform()
         logging.info("Drag and drop by X offset value: %s" % x_offset6)
-        time.sleep(5)
+        WebDriverWait(self.driver, 10).until(
+            lambda driver: driver.find_element(By.XPATH, '//output[@id="rangeDanger"]').text != default_value
+        )
         after_value = self.driver.find_element(By.XPATH, '//output[@id="rangeDanger"]').text
         logging.info("Slider6 value after drag and drop = %s" % after_value)
         if after_value != default_value:
@@ -154,7 +213,9 @@ class dragAndDropSliders:
         x_offset7 = 80
         self.action.drag_and_drop_by_offset(slider7, x_offset7, 0).perform()
         logging.info("Drag and drop by X offset value: %s" % x_offset7)
-        time.sleep(5)
+        WebDriverWait(self.driver, 10).until(
+            lambda driver: driver.find_element(By.XPATH, '//div[@id="slider7"]//output[@id="rangeWarning"]').text != default_value
+        )
         after_value = self.driver.find_element(By.XPATH, '//div[@id="slider7"]//output[@id="rangeWarning"]').text
         logging.info("Slider7 value after drag and drop = %s" % after_value)
         if after_value != default_value:
@@ -173,7 +234,9 @@ class dragAndDropSliders:
         x_offset8 = -225
         self.action.drag_and_drop_by_offset(slider8, x_offset8, 0).perform()
         logging.info("Drag and drop by X offset value: %s" % x_offset8)
-        time.sleep(5)
+        WebDriverWait(self.driver, 10).until(
+            lambda driver: driver.find_element(By.XPATH, '//div[@id="slider8"]//output[@id="rangeDanger"]').text != default_value
+        )
         after_value = self.driver.find_element(By.XPATH, '//div[@id="slider8"]//output[@id="rangeDanger"]').text
         logging.info("Slider8 value after drag and drop = %s" % after_value)
         if after_value != default_value:

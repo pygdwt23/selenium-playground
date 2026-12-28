@@ -12,7 +12,6 @@ from selenium.webdriver.support.ui import Select
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.common.action_chains import ActionChains
 from faker import Faker
-import time
 import pytest
 import logging
 import os
@@ -21,7 +20,7 @@ LOGGER = logging.getLogger(__name__)
 
 fake = Faker()
 
-picpath = '/Users/admin/PycharmProjects/selenium-playground/assets/pytest.png'
+picpath = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "assets", "pytest.png"))
 
 class uploadFileDemo:
     def __init__(self, driver):
@@ -29,23 +28,13 @@ class uploadFileDemo:
         self.action = ActionChains(self.driver)
 
     def test_upload_file_demo(self):
-        if WebDriverWait(self.driver, 60).until(EC.visibility_of_element_located(((By.XPATH, '//h1[.="Selenium Playground"]')))).is_displayed():
-            logging.info("Selenium Playground Heading is displayed")
-            self.driver.execute_script("arguments[0].click();", self.driver.find_element(By.XPATH, '//a[.="Upload File Demo"]'))
-            logging.info("Clicked on [Upload File Demo] link")
-            WebDriverWait(self.driver, 60).until(EC.visibility_of_element_located(((By.XPATH, '//h1[.="Upload File Demo"]')))).is_displayed()
-            logging.info("Redirected successfully to [Upload File Demo] page")
-            time.sleep(3)
-            self.driver.find_element(By.XPATH, '//input[@id="file"]').send_keys(picpath)
-            logging.info("Image is uploaded")
-            WebDriverWait(self.driver, 60).until(EC.visibility_of_element_located(((By.XPATH, '//div[@id="error"]')))).is_displayed()
-            success_msg = WebDriverWait(self.driver, 60).until(EC.visibility_of_element_located(((By.XPATH, '//div[@id="error"]')))).text
-            logging.info("Image uploaded successfully and success message captured from UI: [%s]" %success_msg)
-            if success_msg == 'File Successfully Uploaded':
-                allure.attach(self.driver.get_screenshot_as_png(), name="test_upload_file_PASS", attachment_type=AttachmentType.PNG)
-                logging.info("Success message validation = [PASS]")
-                assert True
-            else:
-                allure.attach(self.driver.get_screenshot_as_png(), name="test_upload_file_FAIL", attachment_type=AttachmentType.PNG)
-                logging.info("Success message validation = [FAIL]")
-                assert False
+        wait = WebDriverWait(self.driver, 60)
+        wait.until(EC.visibility_of_element_located((By.XPATH, '//h1[.="Selenium Playground"]')))
+        self.driver.execute_script("arguments[0].click();", self.driver.find_element(By.XPATH, '//a[.="Upload File Demo"]'))
+        wait.until(EC.visibility_of_element_located((By.XPATH, '//h1[.="Upload File Demo"]')))
+        file_input = wait.until(EC.element_to_be_clickable((By.XPATH, '//input[@id="file"]')))
+        file_input.send_keys(picpath)
+        success_msg = wait.until(EC.visibility_of_element_located((By.XPATH, '//div[@id="error"]'))).text
+        logging.info("Image uploaded successfully and success message captured from UI: [%s]" % success_msg)
+        allure.attach(self.driver.get_screenshot_as_png(), name="test_upload_file", attachment_type=AttachmentType.PNG)
+        assert success_msg == 'File Successfully Uploaded', f"Unexpected upload result: {success_msg!r}"

@@ -4,12 +4,9 @@
 # The script includes various test cases and configurations for web automation, along with generating Allure reports for better test visualization.
 
 import csv
-import pandas as pd
-import openpyxl
-import xlrd
 import allure
 import pytest
-import logging
+from pathlib import Path
 from pages.simple_form_demo import simpleFormDemo
 from pages.input_form_submit import inputFormSubmit
 from pages.upload_file_demo import uploadFileDemo
@@ -17,17 +14,21 @@ from pages.drag_and_drop_sliders import dragAndDropSliders
 from pages.progress_bar_modal import progressBarModal
 from pages.date_picker_demo import datePickerDemo
 
-testdata_path = './test_data/datepicker.csv'
-# testdata_path = './test_data/datepicker.xlsx'
-write_data_path = './test_data/datepicker.csv'
+testdata_path = Path(__file__).resolve().parents[1] / 'test_data' / 'datepicker.csv'
 
 def read_test_data_from_csv():
-    testdata = []
-    with open(testdata_path, newline='')as csvfile:
-        data = csv.reader(csvfile, delimiter=',')
-        next(data)
-        for row in data:
-            testdata.append(row)
+    if not testdata_path.is_file():
+        raise FileNotFoundError(f'Test data file does not exist: {testdata_path}')
+
+    with open(testdata_path, newline='', encoding='utf-8-sig') as csvfile:
+        data = csv.DictReader(csvfile)
+        required_columns = {'from_date', 'to_date'}
+        if not data.fieldnames or not required_columns.issubset(data.fieldnames):
+            raise ValueError(f'CSV must contain columns: {", ".join(sorted(required_columns))}')
+        testdata = [(row['from_date'], row['to_date']) for row in data if row.get('from_date') and row.get('to_date')]
+
+    if not testdata:
+        raise ValueError(f'No valid date ranges found in {testdata_path}')
     return testdata
 
 @allure.title("TC001 - Single Input Field")
@@ -56,16 +57,10 @@ def test_TC004(conftest):
 
 @allure.title("TC005 - Drag and Drop Sliders Demo")
 @allure.severity(allure.severity_level.NORMAL)
-def test_TC005(conftest):
+@pytest.mark.parametrize("slider_number", range(1, 9))
+def test_TC005(conftest, slider_number):
     tc005 = dragAndDropSliders(conftest)
-    tc005.test_drag_and_drop_sliders_1()
-    tc005.test_drag_and_drop_sliders_2()
-    tc005.test_drag_and_drop_sliders_3()
-    tc005.test_drag_and_drop_sliders_4()
-    tc005.test_drag_and_drop_sliders_5()
-    tc005.test_drag_and_drop_sliders_6()
-    tc005.test_drag_and_drop_sliders_7()
-    tc005.test_drag_and_drop_sliders_8()
+    tc005.test_drag_and_drop_slider(slider_number)
 
 @allure.title("TC006 - Progress Bar Modal Demo")
 @allure.severity(allure.severity_level.NORMAL)
@@ -78,5 +73,4 @@ def test_TC006(conftest):
 @pytest.mark.parametrize("from_date,to_date", read_test_data_from_csv())
 def test_TC007(conftest, from_date, to_date):
     tc007 = datePickerDemo(conftest)
-    # tc007.test_date_picker_by_send_keys(from_date,to_date)
-    tc007.test_date_picker_by_condition(from_date, to_date)
+    tc007.test_date_picker_by_send_keys(from_date, to_date)
